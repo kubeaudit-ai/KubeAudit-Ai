@@ -122,6 +122,9 @@ RULES: Dict[str, Rule] = {r.id: r for r in [
 
 DANGEROUS_CAPS = {"ALL", "SYS_ADMIN", "NET_ADMIN", "SYS_PTRACE", "SYS_MODULE", "SYS_RAWIO", "BPF", "PERFMON", "DAC_READ_SEARCH"}
 SECRET_NAME = re.compile(r"(PASSW(OR)?D|SECRET|TOKEN|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY|CREDENTIAL)", re.I)
+# Names that point at a secret or a file rather than holding the secret: API_TOKEN_FILE=/run/secrets/token,
+# DB_PASSWORD_SECRET_NAME=db-creds. Only a literal value under a secret-looking name is reported.
+SECRET_REFERENCE = re.compile(r"_(FILE|PATH|SECRET_NAME|SECRET_KEY|SECRET_REF)$", re.I)
 # A URL with a password in its userinfo: postgres://user:pass@host. A password that is a
 # Kubernetes variable reference such as $(DB_PASSWORD) is the safe pattern and is not matched.
 URL_CREDENTIALS = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s/@:]*:(?!\$\(|\$\{)[^\s/@]+@", re.I)
@@ -247,7 +250,8 @@ def _check_pod(obj: Dict[str, Any], kind: str, resource: str) -> List[Finding]:
             val = env.get("value")
             if not isinstance(val, str) or not val.strip():
                 continue
-            if SECRET_NAME.search(str(env.get("name", ""))):
+            env_name = str(env.get("name", ""))
+            if SECRET_NAME.search(env_name) and not SECRET_REFERENCE.search(env_name):
                 F("KA007", f"{label} in {resource} sets `{env.get('name')}` to a literal value.",
                   cpath + ("env", j, "value"))
             elif URL_CREDENTIALS.search(val):
