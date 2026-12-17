@@ -2,6 +2,16 @@ apiVersion: v1
 entries:
   kubeaudit-ai:
   - apiVersion: v2
+    appVersion: 1.2.2
+    created: "2026-12-17T02:26:35.548758969Z"
+    description: KubeAudit AI Admission Controller & Policy Enforcement Engine
+    digest: 9ea9c5489f1c6cba55792b5b9baa942751cfa1a9279717e19602e7c4884fbb7b
+    name: kubeaudit-ai
+    type: application
+    urls:
+    - kubeaudit-ai-0.5.0.tgz
+    version: 0.5.0
+  - apiVersion: v2
     appVersion: 0.4.2
     created: "2026-10-20T15:47:31.298145236Z"
     description: KubeAudit AI Admission Controller & Policy Enforcement Engine
@@ -101,4 +111,4 @@ entries:
     urls:
     - https://msharsha565-create.github.io/KubeAudit-Ai/kubeaudit-ai-0.3.0.tgz
     version: 0.3.0
-generated: "2026-10-20T15:47:31.298231988Z"
+generated: "2026-12-17T02:26:35.548790485Z"
