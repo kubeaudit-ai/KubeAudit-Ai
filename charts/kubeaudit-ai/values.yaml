@@ -16,6 +16,11 @@ image:
   pullPolicy: IfNotPresent
   tag: ""
 
+# The mutating webhook rewrites pods, so it is off by default. When enabled, it only acts on
+# namespaces labelled kubeaudit.ai/mutate=enabled.
+mutation:
+  enabled: false
+
 tls:
   autoGenerate: true
 

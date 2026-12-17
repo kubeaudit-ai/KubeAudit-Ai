@@ -172,10 +172,10 @@ metadata:
 
 ## In-cluster admission webhook
 
-The same rules can guard the cluster itself, as a validating and mutating admission webhook for pods.
+The same rules can guard the cluster itself, as a validating admission webhook for pods, with an optional mutating webhook.
 
-- **Mutating:** on pod creation it adds a non-root security context, turns off privilege escalation and privileged mode, and adds default CPU and memory limits and requests. Images are never rewritten; unpinned images are reported instead.
-- **Validating:** denies pods that still have critical or high findings.
+- **Mutating (opt-in):** off by default. Turn it on with `--set mutation.enabled=true`, then label each namespace it should act on with `kubeaudit.ai/mutate=enabled`. On pod creation it adds a non-root security context, turns off privilege escalation and privileged mode, and adds default CPU and memory limits and requests. Images are never rewritten; unpinned images are reported instead.
+- **Validating:** denies pods that still have critical or high findings. Both webhooks use `failurePolicy: Ignore` by default, so an unavailable webhook never blocks pod creation.
 - **Zero-dependency TLS:** the Helm chart generates its own CA and serving certificate (`tls.autoGenerate: true`) and injects the CA into both webhook configurations. cert-manager is not required.
 - **Safe defaults:** `kube-system`, `kube-public`, `kube-node-lease` and the `kubeaudit` namespace are excluded. The webhook itself runs non-root with a read-only root filesystem.
 - **Observable:** FastAPI service with `/audit`, `/fix`, `/validate`, `/mutate`, `/health` and Prometheus `/metrics`.
@@ -201,9 +201,11 @@ helm upgrade --install kubeaudit charts/kubeaudit-ai/ \
   --namespace kubeaudit --create-namespace \
   --set image.repository=kubeaudit-ai \
   --set image.tag=latest \
-  --set image.pullPolicy=Never
+  --set image.pullPolicy=Never \
+  --set mutation.enabled=true
 
 kubectl rollout status deployment/kubeaudit-kubeaudit-ai -n kubeaudit --timeout=180s
+kubectl label namespace default kubeaudit.ai/mutate=enabled
 ```
 
 Apply the deliberately insecure sample. The webhook patches the **pods** it creates, so inspect a pod rather than the Deployment:

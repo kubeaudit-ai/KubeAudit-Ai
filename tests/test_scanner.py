@@ -233,3 +233,40 @@ def test_ka007_reports_secret_named_env_once_even_with_url_value():
            "spec": {"containers": [{"name": "c", "image": "x:1",
                                     "env": [{"name": "DB_PASSWORD", "value": "postgres://u:p@h/db"}]}]}}
     assert [f.rule.id for f in check_object(obj)].count("KA007") == 1
+
+
+def test_ka007_ignores_names_that_reference_a_secret_or_file():
+    obj = {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "p"},
+           "spec": {"containers": [{"name": "c", "image": "x:1",
+                                    "env": [{"name": "API_TOKEN_FILE", "value": "/run/secrets/token"},
+                                            {"name": "TLS_KEY_PATH", "value": "/etc/tls/tls.key"},
+                                            {"name": "DB_PASSWORD_SECRET_NAME", "value": "db-creds"}]}]}}
+    assert "KA007" not in [f.rule.id for f in check_object(obj)]
+
+
+def test_ka007_still_flags_literal_value_under_secret_name():
+    obj = {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "p"},
+           "spec": {"containers": [{"name": "c", "image": "x:1",
+                                    "env": [{"name": "DB_PASSWORD", "value": "hunter2"}]}]}}
+    assert [f.rule.id for f in check_object(obj)].count("KA007") == 1
+
+
+@pytest.mark.parametrize("name,value", [
+    ("STRIPE_SECRET_KEY", "sk_live_abc123"),
+    ("JWT_SECRET_KEY", "supersecret"),
+    ("AWS_SECRET_KEY", "wJalrXUtnFEMI"),
+    ("SECRET_KEY", "django-insecure-x"),
+    ("API_TOKEN_FILE", "abc123"),          # not a path, so it is the token itself
+])
+def test_ka007_flags_real_secrets_that_look_like_references(name, value):
+    obj = {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "p"},
+           "spec": {"containers": [{"name": "c", "image": "x:1",
+                                    "env": [{"name": name, "value": value}]}]}}
+    assert [f.rule.id for f in check_object(obj)].count("KA007") == 1
+
+
+def test_ka007_still_flags_url_credentials_under_a_reference_name():
+    obj = {"apiVersion": "v1", "kind": "Pod", "metadata": {"name": "p"},
+           "spec": {"containers": [{"name": "c", "image": "x:1",
+                                    "env": [{"name": "DB_SECRET_REF", "value": "postgres://u:p@h/db"}]}]}}
+    assert [f.rule.id for f in check_object(obj)].count("KA007") == 1

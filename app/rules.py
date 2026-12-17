@@ -122,6 +122,20 @@ RULES: Dict[str, Rule] = {r.id: r for r in [
 
 DANGEROUS_CAPS = {"ALL", "SYS_ADMIN", "NET_ADMIN", "SYS_PTRACE", "SYS_MODULE", "SYS_RAWIO", "BPF", "PERFMON", "DAC_READ_SEARCH"}
 SECRET_NAME = re.compile(r"(PASSW(OR)?D|SECRET|TOKEN|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY|CREDENTIAL)", re.I)
+# Names that point at a secret rather than holding it: DB_PASSWORD_SECRET_NAME=db-creds names a
+# Kubernetes Secret. Names ending in _SECRET_KEY are deliberately NOT treated as references:
+# STRIPE_SECRET_KEY, JWT_SECRET_KEY and AWS_SECRET_KEY usually hold the secret itself.
+SECRET_REFERENCE = re.compile(r"_(SECRET_NAME|SECRET_REF)$", re.I)
+# API_TOKEN_FILE=/run/secrets/token points at a mounted file. Skipped only when the value is an
+# absolute path, so API_TOKEN_FILE=abc123 is still reported.
+SECRET_FILE = re.compile(r"_(FILE|PATH)$", re.I)
+
+
+def is_secret_reference(name: str, value: str) -> bool:
+    """True when an env var with a secret-looking name points at a secret instead of holding one."""
+    if SECRET_REFERENCE.search(name):
+        return True
+    return bool(SECRET_FILE.search(name)) and value.strip().startswith("/")
 # A URL with a password in its userinfo: postgres://user:pass@host. A password that is a
 # Kubernetes variable reference such as $(DB_PASSWORD) is the safe pattern and is not matched.
 URL_CREDENTIALS = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s/@:]*:(?!\$\(|\$\{)[^\s/@]+@", re.I)
@@ -247,7 +261,8 @@ def _check_pod(obj: Dict[str, Any], kind: str, resource: str) -> List[Finding]:
             val = env.get("value")
             if not isinstance(val, str) or not val.strip():
                 continue
-            if SECRET_NAME.search(str(env.get("name", ""))):
+            env_name = str(env.get("name", ""))
+            if SECRET_NAME.search(env_name) and not is_secret_reference(env_name, val):
                 F("KA007", f"{label} in {resource} sets `{env.get('name')}` to a literal value.",
                   cpath + ("env", j, "value"))
             elif URL_CREDENTIALS.search(val):
